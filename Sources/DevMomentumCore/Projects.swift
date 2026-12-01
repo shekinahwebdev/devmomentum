@@ -66,20 +66,24 @@ public enum ProjectOrigin: String, Codable, Sendable {
 
 public enum ProjectWorkKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case development
+    case learning
     case research
     case testing
     case documentation
     case design
+    case technicalWriting
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .development: return "Development"
+        case .learning: return "Learning"
         case .research: return "Research"
         case .testing: return "Testing"
         case .documentation: return "Documentation"
         case .design: return "Design"
+        case .technicalWriting: return "Technical writing"
         }
     }
 }

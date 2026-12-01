@@ -223,11 +223,11 @@ struct SidebarView: View {
                         .lineLimit(1)
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(model.tokenConnected ? colors.accent : colors.muted)
+                            .fill(connectionDot)
                             .frame(width: 6, height: 6)
                         Text(model.connectionStatus)
                             .font(.caption2)
-                            .foregroundStyle(colors.muted)
+                            .foregroundStyle(connectionDot == colors.muted ? colors.textSecondary : colors.muted)
                     }
                 }
                 Spacer()
@@ -240,6 +240,19 @@ struct SidebarView: View {
                 .buttonStyle(.plain)
                 .help("Settings")
             }
+        }
+    }
+
+    private var connectionDot: Color {
+        switch model.githubConnectionStatus {
+        case .connected, .syncing:
+            return colors.accent
+        case .authenticationRequired:
+            return colors.warning
+        case .rateLimited, .offline, .connectionUnavailable:
+            return colors.warning.opacity(0.85)
+        default:
+            return colors.muted
         }
     }
 

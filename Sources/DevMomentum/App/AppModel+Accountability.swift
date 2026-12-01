@@ -65,13 +65,14 @@ extension AppModel {
     }
 
     func deleteTrack(_ id: UUID) {
-        tracks.removeAll { $0.id == id }
-        saveTracks()
+        deleteTrack(id, mode: .deleteKeepSessions)
     }
 
     func loadRepositoryCatalog(reset: Bool) {
-        guard tokenConnected, !repositoryLoading else {
-            if !tokenConnected {
+        guard tokenConnected, !sync.needsReauth, !repositoryLoading else {
+            if sync.needsReauth {
+                repositoryNote = "GitHub rejected the stored credential. Reconnect in Settings before importing repositories."
+            } else if !tokenConnected {
                 repositoryNote = "Connect GitHub before importing repositories. This screen does not start a new sign-in."
             }
             return

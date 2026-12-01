@@ -33,8 +33,12 @@ public enum SyncSchedule {
         lastAttempt: Date?,
         consecutiveFailures: Int,
         interval: TimeInterval,
-        rateLimitReset: Date?
+        rateLimitReset: Date?,
+        needsReauth: Bool = false
     ) -> Date {
+        if needsReauth, let lastAttempt {
+            return lastAttempt.addingTimeInterval(60 * 60)
+        }
         if let rateLimitReset, rateLimitReset > now {
             return rateLimitReset
         }

@@ -173,6 +173,7 @@ final class AppModel {
     var repositoryRemaining: Int?
     var notificationTestMessage: String?
     var loginItemMessage: String?
+    var focusDurationNotice: String?
     var section: AppSection = .overview
 
     @ObservationIgnored private var syncGeneration = UUID()
@@ -274,9 +275,67 @@ final class AppModel {
         Greeting.text(name: profile?.name ?? profile?.login, at: Date(), calendar: .current)
     }
 
+    var githubConnectionStatus: GitHubConnectionStatus {
+        GitHubConnection.status(
+            credentialResolved: credentialResolved,
+            credentialPresent: tokenConnected,
+            isSyncing: isSyncing,
+            needsReauth: sync.needsReauth,
+            rateLimitReset: sync.rateLimitReset,
+            lastError: sync.lastError,
+            lastSuccessAt: sync.lastSuccessAt
+        )
+    }
+
     var connectionStatus: String {
-        if !credentialResolved { return "Checking Keychain" }
-        return tokenConnected ? "Connected" : "Not connected"
+        githubConnectionStatus.title
+    }
+
+    var dailyMomentum: DailyMomentumSnapshot {
+        let commits: Int?
+        let commitsUnavailable: Bool
+        switch todayVerification {
+        case .verified(let value, _, _, _, _):
+            commits = value
+            commitsUnavailable = false
+        case .unavailable:
+            commits = nil
+            commitsUnavailable = true
+        }
+        let todays = goals.filter { goal in
+            GoalCalendar.isActiveToday(goal, today: localToday)
+        }.map { goal -> (String, Bool, Bool) in
+            switch goalReadout(goal) {
+            case .tracked(_, _, let complete):
+                return (goal.name, complete, false)
+            case .scheduled:
+                return (goal.name, false, true)
+            case .unavailable:
+                return (goal.name, false, false)
+            }
+        }
+        return DailyMomentum.snapshot(
+            DailyMomentum.Inputs(
+                dailyCommitTarget: preferences.dailyCommitTarget,
+                weeklyLearningSessionTarget: preferences.weeklyLearningSessionTarget,
+                verifiedCommits: commits,
+                commitsUnavailable: commitsUnavailable,
+                sessionsCompletedToday: sessionsCompletedToday,
+                focusSecondsToday: focusSecondsToday,
+                todaysGoals: todays,
+                workingDaysPerWeek: max(1, preferences.workingWeekdays.count)
+            )
+        )
+    }
+
+    private var focusSecondsToday: TimeInterval {
+        let today = sessions.filter { session in
+            guard session.state == .completed, let ended = session.endedAt else { return false }
+            return DateKey(date: ended, calendar: .current) == localToday
+        }
+        var seconds = today.reduce(0) { $0 + $1.elapsed(at: Date()) }
+        if let active = activeSession { seconds += active.elapsed(at: Date()) }
+        return seconds
     }
 
     var lastSyncText: String {
@@ -324,7 +383,7 @@ final class AppModel {
                 StartupTrace.mark("keychain-ready")
                 self.credentialResolved = true
                 self.tokenConnected = connected
-                if connected, self.syncIsDue, SyncSchedule.allowsRequest(now: Date(), rateLimitReset: self.sync.rateLimitReset) {
+                if connected, !self.sync.needsReauth, self.syncIsDue, SyncSchedule.allowsRequest(now: Date(), rateLimitReset: self.sync.rateLimitReset) {
                     self.refresh()
                 } else {
                     Task { await self.evaluateReminders() }
@@ -335,7 +394,7 @@ final class AppModel {
 
     func nudge() {
         startLoop()
-        if tokenConnected, syncIsDue, SyncSchedule.allowsRequest(now: Date(), rateLimitReset: sync.rateLimitReset) {
+        if tokenConnected, !sync.needsReauth, syncIsDue, SyncSchedule.allowsRequest(now: Date(), rateLimitReset: sync.rateLimitReset) {
             refresh()
         } else {
             Task { await evaluateReminders() }
@@ -381,6 +440,7 @@ final class AppModel {
             throw ConnectError.message("GitHub accepted the token, but the Keychain could not store it. Open the signed DevMomentum app and try again.")
         }
         tokenConnected = true
+        sync.needsReauth = false
         self.profile = profile
         try? store.save(profile: profile)
         let generation = UUID()
@@ -461,7 +521,7 @@ final class AppModel {
         let content = UNMutableNotificationContent()
         content.title = "DevMomentum"
         content.body = "This is a test notification. Scheduled reminders still follow quiet hours, working days, rest days, and snooze."
-        content.sound = .default
+        content.sound = NotificationSoundPlayer.shared.notificationSound(for: .reminder, preferences: preferences.sounds) ?? .default
         content.categoryIdentifier = "devmomentum.notice"
         let request = UNNotificationRequest(identifier: "devmomentum.test", content: content, trigger: nil)
         do {
@@ -495,12 +555,14 @@ final class AppModel {
         }
     }
 
-    func startSession(track: String, topic: String = "") {
-        guard activeSession == nil else { return }
-        var session = StudySession.start(at: Date(), trackName: track)
-        session.topicName = topic
-        sessions.insert(session, at: 0)
-        try? store?.save(session: session)
+    func discardSession(playFeedback: Bool = false) {
+        guard let current = activeSession else { return }
+        sessions.removeAll { $0.id == current.id }
+        try? store?.deleteSession(id: current.id)
+        focusDurationNotice = nil
+        if playFeedback {
+            NotificationSoundPlayer.shared.playInApp(.reminder, preferences: preferences.sounds)
+        }
     }
 
     func pauseSession() {
@@ -513,12 +575,15 @@ final class AppModel {
         replace(current.resuming(at: Date()))
     }
 
-    func completeSession(learned: String, challenges: String) {
-        guard let current = activeSession else { return }
-        replace(current.completing(at: Date(), learned: learned, challenges: challenges))
+    func maintainFocusSession() {
+        guard let current = activeSession, current.state == .running else { return }
+        guard current.durationReached(at: Date()) else { return }
+        replace(current.pausing(at: Date()))
+        focusDurationNotice = "Planned duration reached. The timer is paused."
+        NotificationSoundPlayer.shared.playInApp(preferences.sounds.focusCompletion, preferences: preferences.sounds)
     }
 
-    private func replace(_ session: StudySession) {
+    func replace(_ session: StudySession) {
         sessions.removeAll { $0.id == session.id }
         sessions.insert(session, at: 0)
         try? store?.save(session: session)
@@ -567,7 +632,8 @@ final class AppModel {
             lastAttempt: sync.lastAttemptAt,
             consecutiveFailures: sync.consecutiveFailures,
             interval: preferences.syncInterval,
-            rateLimitReset: sync.rateLimitReset
+            rateLimitReset: sync.rateLimitReset,
+            needsReauth: sync.needsReauth
         ) <= Date()
     }
 
@@ -578,7 +644,9 @@ final class AppModel {
                 let delay = self.secondsUntilNextWake()
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled else { return }
+                self.maintainFocusSession()
                 if self.tokenConnected,
+                   !self.sync.needsReauth,
                    self.syncIsDue,
                    SyncSchedule.allowsRequest(now: Date(), rateLimitReset: self.sync.rateLimitReset) {
                     let generation = UUID()
@@ -598,7 +666,8 @@ final class AppModel {
             lastAttempt: sync.lastAttemptAt,
             consecutiveFailures: sync.consecutiveFailures,
             interval: preferences.syncInterval,
-            rateLimitReset: sync.rateLimitReset
+            rateLimitReset: sync.rateLimitReset,
+            needsReauth: sync.needsReauth
         )
         let delta = min(syncAt, nextReminderDate(from: now)).timeIntervalSince(now)
         if delta < 5 { return 30 }
@@ -689,6 +758,7 @@ final class AppModel {
         do {
             let snapshot = try await client.fetchSnapshot(token: token, now: Date(), calendar: .current)
             guard generation == syncGeneration, !Task.isCancelled else { return }
+            sync.needsReauth = false
             try store.saveSnapshot(snapshot, at: Date(), calendar: .current, book: sync)
             reload()
             await refreshChallengeCommitWindows(token: token)
@@ -702,6 +772,9 @@ final class AppModel {
             guard generation == syncGeneration else { return }
             sync.consecutiveFailures += 1
             sync.lastError = error.safeSummary
+            if error == .unauthorized {
+                sync.needsReauth = true
+            }
             if case .rateLimited(let reset, let remaining) = error {
                 if let reset { sync.rateLimitReset = reset }
                 if let remaining { sync.rateLimitRemaining = remaining }
@@ -764,7 +837,7 @@ final class AppModel {
         let content = UNMutableNotificationContent()
         content.title = "DevMomentum"
         content.body = notice.message
-        content.sound = .default
+        content.sound = NotificationSoundPlayer.shared.notificationSound(for: notice, preferences: preferences.sounds)
         content.categoryIdentifier = "devmomentum.notice"
         content.userInfo = ["key": notice.key]
         let identifier = "devmomentum.notice.\(notice.key)"

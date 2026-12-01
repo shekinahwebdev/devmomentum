@@ -160,8 +160,80 @@ struct SettingsView: View {
                 Text("If the app is quit, the Mac is asleep, or notifications are disabled, DevMomentum cannot promise delivery. A missed reminder is checked the next time the app is running, and it is skipped during quiet hours.")
                     .font(.caption)
                     .foregroundStyle(colors.textSecondary)
+                Divider().padding(.vertical, 4)
+                Text("Notification sounds")
+                    .font(.headline)
+                Toggle("Enable notification sounds", isOn: notificationSoundsBinding)
+                Toggle("Enable in-app feedback sounds", isOn: inAppSoundsBinding)
+                Slider(value: inAppVolumeBinding, in: 0...1) {
+                    Text("In-app volume")
+                }
+                soundRow("Focus completion", selection: focusSoundBinding)
+                soundRow("Reminder", selection: reminderSoundBinding)
+                soundRow("Achievement", selection: achievementSoundBinding)
+                HStack {
+                    DMSecondaryButton(title: "Preview in-app") {
+                        NotificationSoundPlayer.shared.preview(.achievement, preferences: model.preferences.sounds, asNotification: false)
+                    }
+                    DMSecondaryButton(title: "Preview notification") {
+                        NotificationSoundPlayer.shared.preview(.reminder, preferences: model.preferences.sounds, asNotification: true)
+                    }
+                }
+                Text("macOS controls the volume of delivered notifications. In-app feedback uses the slider above.")
+                    .font(.caption)
+                    .foregroundStyle(colors.textSecondary)
             }
         }
+    }
+
+    private func soundRow(_ title: String, selection: Binding<SoundAsset>) -> some View {
+        Picker(title, selection: selection) {
+            ForEach([SoundAsset.systemDefault, .silent] + SoundAsset.allCases.filter { $0 != .systemDefault && $0 != .silent }) { asset in
+                Text(asset.title).tag(asset)
+            }
+        }
+    }
+
+    private var notificationSoundsBinding: Binding<Bool> {
+        Binding(
+            get: { model.preferences.sounds.notificationSoundsEnabled },
+            set: { enabled in model.updatePreferences { $0.sounds.notificationSoundsEnabled = enabled } }
+        )
+    }
+
+    private var inAppSoundsBinding: Binding<Bool> {
+        Binding(
+            get: { model.preferences.sounds.inAppSoundsEnabled },
+            set: { enabled in model.updatePreferences { $0.sounds.inAppSoundsEnabled = enabled } }
+        )
+    }
+
+    private var inAppVolumeBinding: Binding<Double> {
+        Binding(
+            get: { model.preferences.sounds.inAppVolume },
+            set: { value in model.updatePreferences { $0.sounds.inAppVolume = value } }
+        )
+    }
+
+    private var focusSoundBinding: Binding<SoundAsset> {
+        Binding(
+            get: { model.preferences.sounds.focusCompletion },
+            set: { value in model.updatePreferences { $0.sounds.focusCompletion = value } }
+        )
+    }
+
+    private var reminderSoundBinding: Binding<SoundAsset> {
+        Binding(
+            get: { model.preferences.sounds.reminder },
+            set: { value in model.updatePreferences { $0.sounds.reminder = value } }
+        )
+    }
+
+    private var achievementSoundBinding: Binding<SoundAsset> {
+        Binding(
+            get: { model.preferences.sounds.achievement },
+            set: { value in model.updatePreferences { $0.sounds.achievement = value } }
+        )
     }
 
     private var syncCard: some View {

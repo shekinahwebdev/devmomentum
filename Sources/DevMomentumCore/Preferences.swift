@@ -25,6 +25,7 @@ public struct UserPreferences: Codable, Equatable, Sendable {
     public var menuBarMode: MenuBarMode
     public var onboardingCompleted: Bool
     public var launchAtLoginRequested: Bool
+    public var sounds: SoundPreferences
 
     public init(
         dailyCommitTarget: Int,
@@ -44,7 +45,8 @@ public struct UserPreferences: Codable, Equatable, Sendable {
         syncIntervalMinutes: Int,
         menuBarMode: MenuBarMode,
         onboardingCompleted: Bool,
-        launchAtLoginRequested: Bool
+        launchAtLoginRequested: Bool,
+        sounds: SoundPreferences = .default
     ) {
         self.dailyCommitTarget = dailyCommitTarget
         self.weeklyActiveDaysTarget = weeklyActiveDaysTarget
@@ -64,6 +66,61 @@ public struct UserPreferences: Codable, Equatable, Sendable {
         self.menuBarMode = menuBarMode
         self.onboardingCompleted = onboardingCompleted
         self.launchAtLoginRequested = launchAtLoginRequested
+        self.sounds = sounds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case dailyCommitTarget, weeklyActiveDaysTarget, monthlyContributionTarget, annualCommitTarget
+        case weeklyLearningSessionTarget, workingWeekdays, restWeekdays, oneOffRestDays
+        case reminderHour, reminderMinute, quietStartHour, quietEndHour
+        case inactivityRemindersEnabled, maskPrivateDetails, syncIntervalMinutes, menuBarMode
+        case onboardingCompleted, launchAtLoginRequested, sounds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dailyCommitTarget = try container.decode(Int.self, forKey: .dailyCommitTarget)
+        weeklyActiveDaysTarget = try container.decode(Int.self, forKey: .weeklyActiveDaysTarget)
+        monthlyContributionTarget = try container.decode(Int.self, forKey: .monthlyContributionTarget)
+        annualCommitTarget = try container.decode(Int.self, forKey: .annualCommitTarget)
+        weeklyLearningSessionTarget = try container.decode(Int.self, forKey: .weeklyLearningSessionTarget)
+        workingWeekdays = try container.decode([Int].self, forKey: .workingWeekdays)
+        restWeekdays = try container.decode([Int].self, forKey: .restWeekdays)
+        oneOffRestDays = try container.decode([String].self, forKey: .oneOffRestDays)
+        reminderHour = try container.decode(Int.self, forKey: .reminderHour)
+        reminderMinute = try container.decode(Int.self, forKey: .reminderMinute)
+        quietStartHour = try container.decode(Int.self, forKey: .quietStartHour)
+        quietEndHour = try container.decode(Int.self, forKey: .quietEndHour)
+        inactivityRemindersEnabled = try container.decode(Bool.self, forKey: .inactivityRemindersEnabled)
+        maskPrivateDetails = try container.decode(Bool.self, forKey: .maskPrivateDetails)
+        syncIntervalMinutes = try container.decode(Int.self, forKey: .syncIntervalMinutes)
+        menuBarMode = try container.decode(MenuBarMode.self, forKey: .menuBarMode)
+        onboardingCompleted = try container.decode(Bool.self, forKey: .onboardingCompleted)
+        launchAtLoginRequested = try container.decode(Bool.self, forKey: .launchAtLoginRequested)
+        sounds = try container.decodeIfPresent(SoundPreferences.self, forKey: .sounds) ?? .default
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(dailyCommitTarget, forKey: .dailyCommitTarget)
+        try container.encode(weeklyActiveDaysTarget, forKey: .weeklyActiveDaysTarget)
+        try container.encode(monthlyContributionTarget, forKey: .monthlyContributionTarget)
+        try container.encode(annualCommitTarget, forKey: .annualCommitTarget)
+        try container.encode(weeklyLearningSessionTarget, forKey: .weeklyLearningSessionTarget)
+        try container.encode(workingWeekdays, forKey: .workingWeekdays)
+        try container.encode(restWeekdays, forKey: .restWeekdays)
+        try container.encode(oneOffRestDays, forKey: .oneOffRestDays)
+        try container.encode(reminderHour, forKey: .reminderHour)
+        try container.encode(reminderMinute, forKey: .reminderMinute)
+        try container.encode(quietStartHour, forKey: .quietStartHour)
+        try container.encode(quietEndHour, forKey: .quietEndHour)
+        try container.encode(inactivityRemindersEnabled, forKey: .inactivityRemindersEnabled)
+        try container.encode(maskPrivateDetails, forKey: .maskPrivateDetails)
+        try container.encode(syncIntervalMinutes, forKey: .syncIntervalMinutes)
+        try container.encode(menuBarMode, forKey: .menuBarMode)
+        try container.encode(onboardingCompleted, forKey: .onboardingCompleted)
+        try container.encode(launchAtLoginRequested, forKey: .launchAtLoginRequested)
+        try container.encode(sounds, forKey: .sounds)
     }
 
     public static let `default` = UserPreferences(

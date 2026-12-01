@@ -14,7 +14,7 @@ struct GitHubConnectPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(model.tokenConnected ? "Connected\(model.profile.map { " as \($0.login)" } ?? ""). \(methodLabel)." : "Not connected.")
+            Text(connectionSummary)
                 .foregroundStyle(colors.textSecondary)
             if !model.tokenConnected {
                 BrandSymbol(height: 36)
@@ -73,6 +73,20 @@ struct GitHubConnectPanel: View {
                 DMBanner(tone: .critical, text: message)
                 DMSecondaryButton(title: "Dismiss") { model.cancelDeviceFlow() }
             }
+        }
+    }
+
+    private var connectionSummary: String {
+        let login = model.profile.map { " as \($0.login)" } ?? ""
+        switch model.githubConnectionStatus {
+        case .connected, .syncing:
+            return "\(model.connectionStatus)\(login). \(methodLabel). \(model.lastSyncText)."
+        case .authenticationRequired:
+            return "Credential stored\(login), but GitHub requires re-authentication. \(model.lastSyncText). Cached contributions stay on this Mac."
+        case .disconnected:
+            return "Not connected."
+        default:
+            return "\(model.connectionStatus)\(login). \(model.lastSyncText)."
         }
     }
 

@@ -7,6 +7,7 @@ struct LearningWorkspace: View {
     var track: LearningTrack
     var onBack: () -> Void
     var onFocus: () -> Void
+    var onOpenTopic: (UUID) -> Void
     var onDelete: () -> Void
     @State private var tab = "Overview"
     @State private var topicName = ""
@@ -18,6 +19,7 @@ struct LearningWorkspace: View {
     @State private var practicalTitle = ""
     @State private var milestoneTitle = ""
     @State private var notes = ""
+    @State private var editorTrack: LearningTrack?
 
     private let tabs = ["Overview", "Curriculum", "Exercises", "Practical Projects", "Study Sessions", "Notes", "Milestones", "Resources"]
 
@@ -26,15 +28,28 @@ struct LearningWorkspace: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Button("Learning", action: onBack).buttonStyle(.plain).foregroundStyle(colors.accentText)
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(current.name).font(.system(size: 32, weight: .semibold))
-                        Text(current.summary.isEmpty ? "No objective written yet." : current.summary)
-                            .foregroundStyle(colors.textSecondary)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(current.name).font(.system(size: 32, weight: .semibold))
+                            Text(current.summary.isEmpty ? "No objective written yet." : current.summary)
+                                .foregroundStyle(colors.textSecondary)
+                        }
+                        Spacer()
+                        DMPrimaryButton(title: "Continue Learning") {
+                            if let topic = LearningMath.currentTopic(current) {
+                                onOpenTopic(topic.id)
+                            } else {
+                                onFocus()
+                            }
+                        }
                     }
-                    Spacer()
-                    DMPrimaryButton(title: "Continue Learning", action: onFocus)
-                        .disabled(model.activeSession != nil && model.activeSession?.trackName != current.name)
+                    HStack(spacing: 8) {
+                        DMSecondaryButton(title: "Edit track details") { editorTrack = current }
+                        Text("Name, dates, status, baseline hours, and projects")
+                            .font(.caption)
+                            .foregroundStyle(colors.muted)
+                    }
                 }
                 Picker("Section", selection: $tab) {
                     ForEach(tabs, id: \.self) { Text($0).tag($0) }
@@ -55,26 +70,31 @@ struct LearningWorkspace: View {
             .frame(maxWidth: 980, alignment: .leading)
         }
         .onAppear { notes = current.notes }
+        .sheet(item: $editorTrack) { live in
+            LearningTrackEditorSheet(track: model.tracks.first { $0.id == live.id } ?? live) { model.upsert(track: $0) }
+        }
     }
 
     private func overview(_ track: LearningTrack) -> some View {
-        let history = model.sessions.filter { $0.trackName == track.name && $0.state == .completed }
-        let exercises = LearningMath.allExercises(track)
+        let liveTrack = model.tracks.first { $0.id == track.id } ?? track
+        let history = model.sessions.filter { $0.trackName == liveTrack.name && $0.state == .completed }
+        let exercises = LearningMath.allExercises(liveTrack)
         return VStack(alignment: .leading, spacing: 14) {
+            studyGoalsCard(liveTrack)
             HStack(spacing: 14) {
-                DMStat(title: "Curriculum", value: "\(Int((LearningMath.curriculumFraction(track) * 100).rounded()))%")
+                DMStat(title: "Curriculum", value: "\(Int((LearningMath.curriculumFraction(liveTrack) * 100).rounded()))%")
                 DMStat(title: "Recorded hours", value: String(format: "%.1f", LearningMath.hours(history)))
-                DMStat(title: "Weekly target", value: "\(track.weeklySessionTarget) sessions")
+                DMStat(title: "Weekly goal", value: "\(liveTrack.weeklySessionTarget) sessions · \(String(format: "%.1f", liveTrack.weeklyHourTarget)) h")
             }
-            DMFractionBar(fraction: LearningMath.curriculumFraction(track))
-            labeled("Current topic", LearningMath.currentTopic(track)?.name ?? "None selected")
-            labeled("Baseline hours", String(format: "%.1f", track.baselineHours))
+            DMFractionBar(fraction: LearningMath.curriculumFraction(liveTrack))
+            labeled("Current topic", LearningMath.currentTopic(liveTrack)?.name ?? "None selected")
+            labeled("Baseline hours", String(format: "%.1f", liveTrack.baselineHours))
             labeled("Exercises complete", "\(exercises.filter(\.isComplete).count) of \(exercises.count)")
             labeled("Upcoming milestone", LearningMath.upcomingMilestone(track)?.title ?? "None")
             Text("Curriculum progress counts topics you mark completed. Time spent studying does not complete a topic.")
                 .font(.caption)
                 .foregroundStyle(colors.muted)
-            if track.baselineHours > 0 || track.topics.contains(where: \.isBaseline) {
+            if liveTrack.baselineHours > 0 || liveTrack.topics.contains(where: \.isBaseline) {
                 Text("Topics and hours marked as previous work are a baseline. They are not study sessions recorded after joining DevMomentum.")
                     .font(.caption)
                     .foregroundStyle(colors.muted)
@@ -113,11 +133,12 @@ struct LearningWorkspace: View {
                 Spacer()
                 Button("Up") { move(topic, in: track, by: -1) }.buttonStyle(.plain).foregroundStyle(colors.accentText)
                 Button("Down") { move(topic, in: track, by: 1) }.buttonStyle(.plain).foregroundStyle(colors.accentText)
+                Button("Open") { onOpenTopic(topic.id) }.buttonStyle(.plain).foregroundStyle(colors.accentText)
                 Button("Current") { setCurrent(topic, track) }.buttonStyle(.plain).foregroundStyle(colors.accentText)
                 Button("Delete") { delete(topic, track) }.buttonStyle(.plain).foregroundStyle(colors.accentText)
             }
             Picker("Standing", selection: standing(topic, track)) {
-                ForEach(TopicStanding.allCases) { Text($0.title).tag($0) }
+                ForEach(TopicStanding.progressOptions) { Text($0.progressTitle).tag($0) }
             }
             .pickerStyle(.segmented)
             Text(topic.notes.isEmpty ? "No personal note." : topic.notes)
@@ -281,6 +302,59 @@ struct LearningWorkspace: View {
             }
             DMSecondaryButton(title: "Delete track", action: onDelete)
         }
+    }
+
+    private func studyGoalsCard(_ track: LearningTrack) -> some View {
+        DMCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Weekly study goals").font(.headline)
+                Text("Goals for reminders and progress on the Learning home screen. Changing these does not add recorded study time.")
+                    .font(.caption)
+                    .foregroundStyle(colors.muted)
+                Stepper("Sessions per week: \(track.weeklySessionTarget)", value: weeklySessionsBinding(track), in: 0...21)
+                Stepper(
+                    "Hours per week: \(track.weeklyHourTarget, format: .number.precision(.fractionLength(0...1)))",
+                    value: weeklyHoursBinding(track),
+                    in: 0...80,
+                    step: 0.5
+                )
+                Stepper("Sessions per day (optional): \(track.dailySessionTarget)", value: dailySessionsBinding(track), in: 0...5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func weeklySessionsBinding(_ track: LearningTrack) -> Binding<Int> {
+        Binding(
+            get: { model.tracks.first { $0.id == track.id }?.weeklySessionTarget ?? track.weeklySessionTarget },
+            set: { value in
+                guard var copy = live(track) else { return }
+                copy.weeklySessionTarget = value
+                model.upsert(track: copy)
+            }
+        )
+    }
+
+    private func weeklyHoursBinding(_ track: LearningTrack) -> Binding<Double> {
+        Binding(
+            get: { model.tracks.first { $0.id == track.id }?.weeklyHourTarget ?? track.weeklyHourTarget },
+            set: { value in
+                guard var copy = live(track) else { return }
+                copy.weeklyHourTarget = value
+                model.upsert(track: copy)
+            }
+        )
+    }
+
+    private func dailySessionsBinding(_ track: LearningTrack) -> Binding<Int> {
+        Binding(
+            get: { model.tracks.first { $0.id == track.id }?.dailySessionTarget ?? track.dailySessionTarget },
+            set: { value in
+                guard var copy = live(track) else { return }
+                copy.dailySessionTarget = value
+                model.upsert(track: copy)
+            }
+        )
     }
 
     private func labeled(_ title: String, _ value: String) -> some View {

@@ -151,7 +151,7 @@ private enum GoalBucket: String, CaseIterable, Identifiable {
     }
 }
 
-private struct GoalEditor: View {
+struct GoalEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State var goal: EngineeringGoal

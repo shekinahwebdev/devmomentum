@@ -17,6 +17,15 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
     public var learned: String
     public var challenges: String
     public var topicName: String
+    public var projectID: UUID?
+    public var objective: String
+    public var plannedDuration: TimeInterval?
+    public var plannedEndAt: Date?
+    public var trackID: UUID?
+    public var topicID: UUID?
+    public var confidence: Int?
+    public var implemented: String
+    public var sessionLabel: String
 
     public init(
         id: UUID,
@@ -28,7 +37,16 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
         endedAt: Date?,
         learned: String,
         challenges: String,
-        topicName: String = ""
+        topicName: String = "",
+        projectID: UUID? = nil,
+        objective: String = "",
+        plannedDuration: TimeInterval? = nil,
+        plannedEndAt: Date? = nil,
+        trackID: UUID? = nil,
+        topicID: UUID? = nil,
+        confidence: Int? = nil,
+        implemented: String = "",
+        sessionLabel: String = ""
     ) {
         self.id = id
         self.trackName = trackName
@@ -40,10 +58,21 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
         self.learned = learned
         self.challenges = challenges
         self.topicName = topicName
+        self.projectID = projectID
+        self.objective = objective
+        self.plannedDuration = plannedDuration
+        self.plannedEndAt = plannedEndAt
+        self.trackID = trackID
+        self.topicID = topicID
+        self.confidence = confidence
+        self.implemented = implemented
+        self.sessionLabel = sessionLabel
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, trackName, state, accumulated, runningSince, startedAt, endedAt, learned, challenges, topicName
+        case projectID, objective, plannedDuration, plannedEndAt
+        case trackID, topicID, confidence, implemented, sessionLabel
     }
 
     public init(from decoder: Decoder) throws {
@@ -58,6 +87,15 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
         learned = try container.decodeIfPresent(String.self, forKey: .learned) ?? ""
         challenges = try container.decodeIfPresent(String.self, forKey: .challenges) ?? ""
         topicName = try container.decodeIfPresent(String.self, forKey: .topicName) ?? ""
+        projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
+        objective = try container.decodeIfPresent(String.self, forKey: .objective) ?? ""
+        plannedDuration = try container.decodeIfPresent(TimeInterval.self, forKey: .plannedDuration)
+        plannedEndAt = try container.decodeIfPresent(Date.self, forKey: .plannedEndAt)
+        trackID = try container.decodeIfPresent(UUID.self, forKey: .trackID)
+        topicID = try container.decodeIfPresent(UUID.self, forKey: .topicID)
+        confidence = try container.decodeIfPresent(Int.self, forKey: .confidence)
+        implemented = try container.decodeIfPresent(String.self, forKey: .implemented) ?? ""
+        sessionLabel = try container.decodeIfPresent(String.self, forKey: .sessionLabel) ?? ""
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -72,6 +110,15 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
         try container.encode(learned, forKey: .learned)
         try container.encode(challenges, forKey: .challenges)
         try container.encode(topicName, forKey: .topicName)
+        try container.encodeIfPresent(projectID, forKey: .projectID)
+        try container.encode(objective, forKey: .objective)
+        try container.encodeIfPresent(plannedDuration, forKey: .plannedDuration)
+        try container.encodeIfPresent(plannedEndAt, forKey: .plannedEndAt)
+        try container.encodeIfPresent(trackID, forKey: .trackID)
+        try container.encodeIfPresent(topicID, forKey: .topicID)
+        try container.encodeIfPresent(confidence, forKey: .confidence)
+        try container.encode(implemented, forKey: .implemented)
+        try container.encode(sessionLabel, forKey: .sessionLabel)
     }
 
     public static func start(at now: Date, trackName: String) -> StudySession {
@@ -85,8 +132,18 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
             endedAt: nil,
             learned: "",
             challenges: "",
-            topicName: ""
+            topicName: "",
+            projectID: nil,
+            objective: "",
+            plannedDuration: nil,
+            plannedEndAt: nil
         )
+    }
+
+    public func durationReached(at now: Date) -> Bool {
+        if let plannedEndAt { return now >= plannedEndAt }
+        if let plannedDuration { return elapsed(at: now) >= plannedDuration }
+        return false
     }
 
     public func elapsed(at now: Date) -> TimeInterval {
@@ -115,15 +172,34 @@ public struct StudySession: Codable, Equatable, Sendable, Identifiable {
     }
 
     public func completing(at now: Date, learned: String, challenges: String) -> StudySession {
+        completing(at: now, reflection: SessionReflection(learned: learned, difficulties: challenges))
+    }
+
+    public func completing(at now: Date, reflection: SessionReflection) -> StudySession {
         guard state != .completed else { return self }
         var copy = self
         copy.accumulated = elapsed(at: now)
         copy.runningSince = nil
         copy.state = .completed
         copy.endedAt = now
-        copy.learned = learned
-        copy.challenges = challenges
+        copy.learned = reflection.learned
+        var lines = [reflection.difficulties]
+        if !reflection.implemented.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lines.append("Implemented: \(reflection.implemented)")
+        }
+        if !reflection.nextStudy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lines.append("Next: \(reflection.nextStudy)")
+        }
+        copy.challenges = lines.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: "\n")
+        copy.implemented = reflection.implemented
+        copy.confidence = reflection.confidence
         return copy
+    }
+
+    public var displayTrackName: String {
+        let label = sessionLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !label.isEmpty { return label }
+        return trackName
     }
 }
 

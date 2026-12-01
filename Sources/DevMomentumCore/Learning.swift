@@ -10,18 +10,14 @@ public enum LearningOrigin: String, Codable, Sendable {
 public enum TopicStanding: String, Codable, CaseIterable, Sendable, Identifiable {
     case upcoming
     case current
+    case practicing
     case completed
     case revision
 
     public var id: String { rawValue }
 
     public var title: String {
-        switch self {
-        case .upcoming: return "Upcoming"
-        case .current: return "Current"
-        case .completed: return "Completed"
-        case .revision: return "Needs revision"
-        }
+        progressTitle
     }
 }
 
@@ -86,6 +82,10 @@ public struct LearningTopic: Codable, Equatable, Sendable, Identifiable {
     public var notes: String
     public var moduleName: String
     public var isBaseline: Bool
+    public var objectives: String
+    public var resources: [LearningResource]
+    public var lastConfidence: Int?
+    public var localPracticePath: String
 
     public init(
         id: UUID = UUID(),
@@ -95,7 +95,11 @@ public struct LearningTopic: Codable, Equatable, Sendable, Identifiable {
         standing: TopicStanding = .upcoming,
         notes: String = "",
         moduleName: String = "",
-        isBaseline: Bool = false
+        isBaseline: Bool = false,
+        objectives: String = "",
+        resources: [LearningResource] = [],
+        lastConfidence: Int? = nil,
+        localPracticePath: String = ""
     ) {
         self.id = id
         self.name = name
@@ -105,10 +109,15 @@ public struct LearningTopic: Codable, Equatable, Sendable, Identifiable {
         self.notes = notes
         self.moduleName = moduleName
         self.isBaseline = isBaseline
+        self.objectives = objectives
+        self.resources = resources
+        self.lastConfidence = lastConfidence
+        self.localPracticePath = localPracticePath
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, exercises, subtopics, standing, notes, moduleName, isBaseline
+        case objectives, resources, lastConfidence, localPracticePath
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,6 +130,10 @@ public struct LearningTopic: Codable, Equatable, Sendable, Identifiable {
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
         moduleName = try container.decodeIfPresent(String.self, forKey: .moduleName) ?? ""
         isBaseline = try container.decodeIfPresent(Bool.self, forKey: .isBaseline) ?? false
+        objectives = try container.decodeIfPresent(String.self, forKey: .objectives) ?? ""
+        resources = try container.decodeIfPresent([LearningResource].self, forKey: .resources) ?? []
+        lastConfidence = try container.decodeIfPresent(Int.self, forKey: .lastConfidence)
+        localPracticePath = try container.decodeIfPresent(String.self, forKey: .localPracticePath) ?? ""
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -133,6 +146,10 @@ public struct LearningTopic: Codable, Equatable, Sendable, Identifiable {
         try container.encode(notes, forKey: .notes)
         try container.encode(moduleName, forKey: .moduleName)
         try container.encode(isBaseline, forKey: .isBaseline)
+        try container.encode(objectives, forKey: .objectives)
+        try container.encode(resources, forKey: .resources)
+        try container.encodeIfPresent(lastConfidence, forKey: .lastConfidence)
+        try container.encode(localPracticePath, forKey: .localPracticePath)
     }
 }
 
@@ -234,6 +251,10 @@ public struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
     public var currentTopicID: UUID?
     public var resources: [LearningResource]
     public var practicals: [LearningPractical]
+    public var status: LearningTrackStatus
+    public var isPrimaryFocus: Bool
+    public var dailySessionTarget: Int
+    public var associatedProjectIDs: [UUID]
 
     public init(
         id: UUID = UUID(),
@@ -252,7 +273,11 @@ public struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
         baselineHours: Double = 0,
         currentTopicID: UUID? = nil,
         resources: [LearningResource] = [],
-        practicals: [LearningPractical] = []
+        practicals: [LearningPractical] = [],
+        status: LearningTrackStatus = .active,
+        isPrimaryFocus: Bool = false,
+        dailySessionTarget: Int = 0,
+        associatedProjectIDs: [UUID] = []
     ) {
         self.id = id
         self.name = name
@@ -271,11 +296,16 @@ public struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
         self.currentTopicID = currentTopicID
         self.resources = resources
         self.practicals = practicals
+        self.status = status
+        self.isPrimaryFocus = isPrimaryFocus
+        self.dailySessionTarget = dailySessionTarget
+        self.associatedProjectIDs = associatedProjectIDs
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, summary, start, targetEnd, weeklySessionTarget, weeklyHourTarget, repositories
         case topics, milestones, notes, reminder, origin, baselineHours, currentTopicID, resources, practicals
+        case status, isPrimaryFocus, dailySessionTarget, associatedProjectIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -297,6 +327,10 @@ public struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
         currentTopicID = try container.decodeIfPresent(UUID.self, forKey: .currentTopicID)
         resources = try container.decodeIfPresent([LearningResource].self, forKey: .resources) ?? []
         practicals = try container.decodeIfPresent([LearningPractical].self, forKey: .practicals) ?? []
+        status = try container.decodeIfPresent(LearningTrackStatus.self, forKey: .status) ?? .active
+        isPrimaryFocus = try container.decodeIfPresent(Bool.self, forKey: .isPrimaryFocus) ?? false
+        dailySessionTarget = try container.decodeIfPresent(Int.self, forKey: .dailySessionTarget) ?? 0
+        associatedProjectIDs = try container.decodeIfPresent([UUID].self, forKey: .associatedProjectIDs) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -318,6 +352,10 @@ public struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
         try container.encodeIfPresent(currentTopicID, forKey: .currentTopicID)
         try container.encode(resources, forKey: .resources)
         try container.encode(practicals, forKey: .practicals)
+        try container.encode(status, forKey: .status)
+        try container.encode(isPrimaryFocus, forKey: .isPrimaryFocus)
+        try container.encode(dailySessionTarget, forKey: .dailySessionTarget)
+        try container.encode(associatedProjectIDs, forKey: .associatedProjectIDs)
     }
 }
 

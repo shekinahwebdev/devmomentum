@@ -9,6 +9,7 @@ struct SyncBook: Equatable {
     var rateLimitRemaining: Int?
     var rateLimitReset: Date?
     var consecutiveFailures: Int
+    var needsReauth: Bool
     var lastInactivityNoticeDay: DateKey?
     var lastSyncNoticeDay: DateKey?
     var todayKey: DateKey?
@@ -27,6 +28,7 @@ struct SyncBook: Equatable {
         rateLimitRemaining: nil,
         rateLimitReset: nil,
         consecutiveFailures: 0,
+        needsReauth: false,
         lastInactivityNoticeDay: nil,
         lastSyncNoticeDay: nil,
         todayKey: nil,
@@ -124,6 +126,12 @@ final class LocalStore {
         record.menuBarModeRaw = preferences.menuBarMode.rawValue
         record.onboardingCompleted = preferences.onboardingCompleted
         record.launchAtLoginRequested = preferences.launchAtLoginRequested
+        record.notificationSoundsEnabled = preferences.sounds.notificationSoundsEnabled
+        record.inAppSoundsEnabled = preferences.sounds.inAppSoundsEnabled
+        record.inAppVolume = preferences.sounds.inAppVolume
+        record.focusCompletionSoundRaw = preferences.sounds.focusCompletion.rawValue
+        record.reminderSoundRaw = preferences.sounds.reminder.rawValue
+        record.achievementSoundRaw = preferences.sounds.achievement.rawValue
         try context.save()
     }
 
@@ -148,6 +156,7 @@ final class LocalStore {
         updated.lastSuccessAt = now
         updated.lastError = nil
         updated.consecutiveFailures = 0
+        updated.needsReauth = false
         updated.rateLimitRemaining = snapshot.rateLimit?.remaining
         updated.rateLimitReset = snapshot.rateLimit?.resetAt
         updated.todayKey = DateKey(date: now, calendar: calendar)
@@ -276,8 +285,25 @@ final class LocalStore {
             existing.learned = session.learned
             existing.challenges = session.challenges
             existing.topicName = session.topicName
+            existing.projectID = session.projectID?.uuidString ?? ""
+            existing.objective = session.objective
+            existing.plannedDuration = session.plannedDuration
+            existing.plannedEndAt = session.plannedEndAt
+            existing.trackID = session.trackID?.uuidString ?? ""
+            existing.topicID = session.topicID?.uuidString ?? ""
+            existing.confidence = session.confidence
+            existing.implementedNotes = session.implemented
+            existing.sessionLabel = session.sessionLabel
         } else {
             context.insert(StudySessionRecord(session: session))
+        }
+        try context.save()
+    }
+
+    func deleteSession(id: UUID) throws {
+        let descriptor = FetchDescriptor<StudySessionRecord>(predicate: #Predicate { $0.sessionID == id })
+        for row in try context.fetch(descriptor) {
+            context.delete(row)
         }
         try context.save()
     }
@@ -351,7 +377,15 @@ final class LocalStore {
             syncIntervalMinutes: max(15, record.syncIntervalMinutes),
             menuBarMode: MenuBarMode(rawValue: record.menuBarModeRaw) ?? .progress,
             onboardingCompleted: record.onboardingCompleted,
-            launchAtLoginRequested: record.launchAtLoginRequested
+            launchAtLoginRequested: record.launchAtLoginRequested,
+            sounds: SoundPreferences(
+                notificationSoundsEnabled: record.notificationSoundsEnabled,
+                inAppSoundsEnabled: record.inAppSoundsEnabled,
+                inAppVolume: record.inAppVolume,
+                focusCompletion: SoundAsset(rawValue: record.focusCompletionSoundRaw) ?? .focusComplete,
+                reminder: SoundAsset(rawValue: record.reminderSoundRaw) ?? .reminder,
+                achievement: SoundAsset(rawValue: record.achievementSoundRaw) ?? .achievement
+            )
         )
     }
 
@@ -383,6 +417,7 @@ final class LocalStore {
             rateLimitRemaining: record.rateLimitRemaining,
             rateLimitReset: record.rateLimitReset,
             consecutiveFailures: record.consecutiveFailures,
+            needsReauth: record.needsReauth,
             lastInactivityNoticeDay: DateKey(raw: record.lastInactivityNoticeDay),
             lastSyncNoticeDay: DateKey(raw: record.lastSyncNoticeDay),
             todayKey: record.hasToday ? DateKey(raw: record.todayKey) : nil,
@@ -403,6 +438,7 @@ final class LocalStore {
         record.rateLimitRemaining = book.rateLimitRemaining
         record.rateLimitReset = book.rateLimitReset
         record.consecutiveFailures = book.consecutiveFailures
+        record.needsReauth = book.needsReauth
         record.lastInactivityNoticeDay = book.lastInactivityNoticeDay?.raw ?? record.lastInactivityNoticeDay
         record.lastSyncNoticeDay = book.lastSyncNoticeDay?.raw ?? record.lastSyncNoticeDay
         record.sawPrivateRepository = book.sawPrivateRepository

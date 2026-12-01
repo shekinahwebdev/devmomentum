@@ -5,9 +5,9 @@ import DevMomentumCore
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dmColors) private var colors
-    @State private var notesPresented = false
-    @State private var learned = ""
-    @State private var challenges = ""
+    @State private var focusPresented = false
+    @State private var logActivityPresented = false
+    @State private var todaysGoalsPresented = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,8 +33,14 @@ struct OverviewView: View {
             }
         }
         .background(colors.background)
-        .sheet(isPresented: $notesPresented) {
-            notesSheet
+        .sheet(isPresented: $focusPresented) {
+            FocusSessionSheet()
+        }
+        .sheet(isPresented: $logActivityPresented) {
+            LogActivitySheet()
+        }
+        .sheet(isPresented: $todaysGoalsPresented) {
+            TodaysGoalsSheet()
         }
     }
 
@@ -53,12 +59,21 @@ struct OverviewView: View {
             Spacer()
             HStack(spacing: 12) {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(model.tokenConnected ? "GitHub" : "Not connected")
+                    Text(model.githubConnectionStatus == .disconnected ? "GitHub" : (model.profile?.login ?? "GitHub"))
                         .font(.caption.weight(.semibold))
+                    Text(model.connectionStatus)
+                        .font(.caption2)
+                        .foregroundStyle(colors.textSecondary)
                     Text(model.lastSyncText)
                         .font(.caption2)
                         .foregroundStyle(colors.muted)
                         .multilineTextAlignment(.trailing)
+                    if model.githubConnectionStatus == .authenticationRequired {
+                        Button("Reconnect GitHub") { model.section = .settings }
+                            .buttonStyle(.plain)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(colors.accentText)
+                    }
                 }
                 Button { model.refresh() } label: {
                     Image(systemName: "arrow.clockwise")
@@ -78,11 +93,11 @@ struct OverviewView: View {
             ZStack {
                 Circle().stroke(colors.elevated, lineWidth: 14)
                 Circle()
-                    .trim(from: 0, to: momentumFraction)
+                    .trim(from: 0, to: model.dailyMomentum.fraction)
                     .stroke(colors.accent, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 2) {
-                    Text(momentumLabel)
+                    Text(model.dailyMomentum.percentLabel)
                         .font(.system(size: 28, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                     Text("today")
@@ -91,8 +106,9 @@ struct OverviewView: View {
                 }
             }
             .frame(width: 148, height: 148)
+            .help(model.dailyMomentum.tooltip)
             VStack(alignment: .leading, spacing: 14) {
-                Text("Today’s momentum")
+                Text(model.dailyMomentum.headline)
                     .font(.title3.weight(.semibold))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
                     pulseLine("Commits", commitLine)
@@ -101,9 +117,9 @@ struct OverviewView: View {
                     pulseLine("Goals", goalLine)
                 }
                 HStack(spacing: 8) {
-                    action("Start focus", "play.fill") { startFocus() }
-                    action("Log activity", "square.and.pencil") { model.section = .projects }
-                    action("Today’s goals", "flag") { model.section = .goals }
+                    action("Start focus", "play.fill") { focusPresented = true }
+                    action("Log activity", "square.and.pencil") { logActivityPresented = true }
+                    action("Today’s goals", "flag") { todaysGoalsPresented = true }
                 }
                 if let session = model.activeSession {
                     HStack {
@@ -115,7 +131,7 @@ struct OverviewView: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(colors.accentText)
-                        Button("Notes") { notesPresented = true }
+                        Button("Open") { focusPresented = true }
                             .buttonStyle(.plain)
                             .foregroundStyle(colors.textSecondary)
                     }
@@ -274,27 +290,6 @@ struct OverviewView: View {
         }
     }
 
-    private var notesSheet: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Focus notes").font(.title3.weight(.semibold))
-            TextField("What you learned", text: $learned)
-            TextField("What was difficult", text: $challenges)
-            HStack {
-                Button("Close") { notesPresented = false }
-                Spacer()
-                Button("Complete session") {
-                    model.completeSession(learned: learned, challenges: challenges)
-                    learned = ""
-                    challenges = ""
-                    notesPresented = false
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(24)
-        .frame(width: 420)
-    }
-
     private var headerAvatar: some View {
         Group {
             if let url = model.profile?.avatarURL {
@@ -335,25 +330,6 @@ struct OverviewView: View {
         }
     }
 
-    private var momentumFraction: Double {
-        let tracked = model.goals.compactMap { goal -> Bool? in
-            if case .tracked(_, _, let complete) = model.goalReadout(goal) { return complete }
-            return nil
-        }
-        if !tracked.isEmpty {
-            return Double(tracked.filter { $0 }.count) / Double(tracked.count)
-        }
-        if case .verified(let commits, _, _, _, _) = model.todayVerification, model.preferences.dailyCommitTarget > 0 {
-            return min(Double(commits) / Double(model.preferences.dailyCommitTarget), 1)
-        }
-        return 0
-    }
-
-    private var momentumLabel: String {
-        let percent = Int((momentumFraction * 100).rounded())
-        return "\(percent)%"
-    }
-
     private var commitLine: String {
         switch model.todayVerification {
         case .verified(let commits, _, _, _, _):
@@ -380,11 +356,6 @@ struct OverviewView: View {
         var seconds = today.reduce(0) { $0 + $1.elapsed(at: Date()) }
         if let active = model.activeSession { seconds += active.elapsed(at: Date()) }
         return format(seconds)
-    }
-
-    private func startFocus() {
-        guard model.activeSession == nil else { return }
-        model.startSession(track: model.tracks.first?.name ?? "Independent study")
     }
 
     private func daysRemaining(_ plan: ChallengePlan) -> Int {
@@ -429,10 +400,9 @@ struct OverviewView: View {
                 .monospacedDigit()
                 .foregroundStyle(colors.muted)
             DMFractionBar(fraction: track.weeklyHourTarget > 0 ? min(LearningMath.hours(sessionsThisWeek(track)) / track.weeklyHourTarget, 1) : 0)
-            Button("Continue") { model.startSession(track: track.name) }
+            Button("Continue") { focusPresented = true }
                 .buttonStyle(.plain)
                 .foregroundStyle(colors.accentText)
-                .disabled(model.activeSession != nil)
         }
         .padding(14)
         .background(colors.secondaryBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

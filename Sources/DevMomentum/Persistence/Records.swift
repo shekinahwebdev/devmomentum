@@ -23,6 +23,12 @@ final class PreferenceRecord {
     var menuBarModeRaw: String = MenuBarMode.progress.rawValue
     var onboardingCompleted: Bool = false
     var launchAtLoginRequested: Bool = false
+    var notificationSoundsEnabled: Bool = true
+    var inAppSoundsEnabled: Bool = true
+    var inAppVolume: Double = 0.65
+    var focusCompletionSoundRaw: String = SoundAsset.focusComplete.rawValue
+    var reminderSoundRaw: String = SoundAsset.reminder.rawValue
+    var achievementSoundRaw: String = SoundAsset.achievement.rawValue
     var githubLogin: String = ""
     var githubName: String = ""
     var avatarURL: String = ""
@@ -39,6 +45,7 @@ final class SyncRecord {
     var rateLimitRemaining: Int?
     var rateLimitReset: Date?
     var consecutiveFailures: Int = 0
+    var needsReauth: Bool = false
     var lastInactivityNoticeDay: String = ""
     var lastSyncNoticeDay: String = ""
     var todayKey: String = ""
@@ -125,6 +132,15 @@ final class StudySessionRecord {
     var learned: String = ""
     var challenges: String = ""
     var topicName: String = ""
+    var projectID: String = ""
+    var objective: String = ""
+    var plannedDuration: Double?
+    var plannedEndAt: Date?
+    var trackID: String = ""
+    var topicID: String = ""
+    var confidence: Int?
+    var implementedNotes: String = ""
+    var sessionLabel: String = ""
 
     init(session: StudySession) {
         self.sessionID = session.id
@@ -137,6 +153,15 @@ final class StudySessionRecord {
         self.learned = session.learned
         self.challenges = session.challenges
         self.topicName = session.topicName
+        self.projectID = session.projectID?.uuidString ?? ""
+        self.objective = session.objective
+        self.plannedDuration = session.plannedDuration
+        self.plannedEndAt = session.plannedEndAt
+        self.trackID = session.trackID?.uuidString ?? ""
+        self.topicID = session.topicID?.uuidString ?? ""
+        self.confidence = session.confidence
+        self.implementedNotes = session.implemented
+        self.sessionLabel = session.sessionLabel
     }
 
     func session() -> StudySession? {
@@ -151,7 +176,16 @@ final class StudySessionRecord {
             endedAt: endedAt,
             learned: learned,
             challenges: challenges,
-            topicName: topicName
+            topicName: topicName,
+            projectID: projectID.isEmpty ? nil : UUID(uuidString: projectID),
+            objective: objective,
+            plannedDuration: plannedDuration,
+            plannedEndAt: plannedEndAt,
+            trackID: trackID.isEmpty ? nil : UUID(uuidString: trackID),
+            topicID: topicID.isEmpty ? nil : UUID(uuidString: topicID),
+            confidence: confidence,
+            implemented: implementedNotes,
+            sessionLabel: sessionLabel
         )
     }
 }

@@ -10,8 +10,8 @@ struct DMColors: Sendable {
     var accent: Color { scheme == .dark ? Color(hex: 0x10B981) : Color(hex: 0x059669) }
     var accentText: Color { scheme == .dark ? Color(hex: 0x6EE7B7) : Color(hex: 0x047857) }
     var text: Color { scheme == .dark ? Color(hex: 0xF5F7FA) : Color(hex: 0x14171A) }
-    var textSecondary: Color { scheme == .dark ? Color(hex: 0x9299A3) : Color(hex: 0x5E6772) }
-    var muted: Color { scheme == .dark ? Color(hex: 0x626A75) : Color(hex: 0x8A929C) }
+    var textSecondary: Color { scheme == .dark ? Color(hex: 0xA8B0BB) : Color(hex: 0x5E6772) }
+    var muted: Color { scheme == .dark ? Color(hex: 0x8E97A3) : Color(hex: 0x8A929C) }
     var border: Color { scheme == .dark ? Color(hex: 0x252A30) : Color(hex: 0xE4E7EB) }
     var warning: Color { scheme == .dark ? Color(hex: 0xFBBF24) : Color(hex: 0xD97706) }
     var critical: Color { scheme == .dark ? Color(hex: 0xF87171) : Color(hex: 0xDC2626) }
