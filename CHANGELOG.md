@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+_Feature freeze: accept bug fixes, security, performance, and measured user feedback only._
+
 ## 0.4.0 — 2026-12-03 — Productization release
 
 ### Checklist management and scoring (pre-freeze)

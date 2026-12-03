@@ -342,7 +342,7 @@ Run `scripts/run.sh` from a clean state; it invokes prepare scripts when outputs
 
 Contributions are welcome. This project values **small, reviewable changes** and **tests for behavior**.
 
-1. **Fork** the repository and create a branch (for example `cursor/short-description` or `feature/your-topic`).
+1. **Fork** the repository and create a branch (for example `feature/short-description`).
 2. Make focused changes; match existing Swift style and module boundaries (domain logic in **DevMomentumCore**).
 3. Run **`swift test`** and **`scripts/run.sh release --no-open`** if you touched UI or packaging.
 4. Open a **pull request** with:
@@ -381,6 +381,8 @@ Full write-up: [docs/SECURITY.md](docs/SECURITY.md). To **report a vulnerability
 
 ### Current limitations
 
+- **v0.4.0 is in feature freeze** — new work should be bug fixes, security, performance, or validated user feedback (see [CHANGELOG.md](CHANGELOG.md)).
+- **Manual accessibility and idle performance audits were not completed** for this release; automated tests and smoke scripts pass, but VoiceOver/contrast and Instruments measurements are still recommended before wide distribution.
 - **No** Developer ID signing, **notarization**, or official public installer in this repo.
 - Notifications only while the app process is allowed to run and OS policy permits delivery.
 - Activity list is a **sample** from the latest successful sync, not full private history.
