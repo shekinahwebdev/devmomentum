@@ -47,7 +47,7 @@ Still open:
 ## Decisions recorded with the implementation
 
 - macOS 15 deployment target
-- Swift package and `Scripts/run.sh` instead of a generated Xcode project
+- Swift package and `scripts/run.sh` instead of a generated Xcode project
 - Swift Testing
 - GitHub device flow, with a fine-grained personal access token as the narrower option
 - No sandbox in the personal build

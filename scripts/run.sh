@@ -9,8 +9,16 @@ binary=".build/${configuration}/DevMomentum"
 app="build/DevMomentum.app"
 logo_source="Resources/Branding/Source/DevMomentumLogo-source.jpg"
 icon_source="Resources/Branding/Source/DevMomentumIcon-source.jpg"
-if [[ ! -f Resources/AppIcon.icns || "$logo_source" -nt Resources/AppIcon.icns || "$icon_source" -nt Resources/AppIcon.icns || Scripts/prepare-branding.swift -nt Resources/AppIcon.icns ]]; then
-  swift Scripts/prepare-branding.swift "$PWD" "$logo_source" "$icon_source"
+if [[ ! -f Resources/AppIcon.icns || "$logo_source" -nt Resources/AppIcon.icns || "$icon_source" -nt Resources/AppIcon.icns || scripts/prepare-branding.swift -nt Resources/AppIcon.icns ]]; then
+  swift scripts/prepare-branding.swift "$PWD" "$logo_source" "$icon_source"
+fi
+sound_dir="Resources/Sounds"
+if [[ ! -f "$sound_dir/focus-start.caf" || scripts/prepare-sounds.swift -nt "$sound_dir/focus-start.caf" ]]; then
+  swift scripts/prepare-sounds.swift "$PWD"
+  for wav in "$sound_dir"/*.wav; do
+    [[ -f "$wav" ]] || continue
+    afconvert "$wav" "${wav%.wav}.caf" -d LEI16 -f caff
+  done
 fi
 sound_dir="Resources/Sounds"
 if [[ ! -f "$sound_dir/focus-start.caf" || Scripts/prepare-sounds.swift -nt "$sound_dir/focus-start.caf" ]]; then
@@ -24,7 +32,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/DevMomentum"
 if [[ ! -f Resources/AppIcon.icns ]]; then
-  echo "Resources/AppIcon.icns is missing. Run Scripts/prepare-branding.swift before packaging." >&2
+  echo "Resources/AppIcon.icns is missing. Run scripts/prepare-branding.swift before packaging." >&2
   exit 1
 fi
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"

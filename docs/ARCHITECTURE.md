@@ -6,7 +6,7 @@ DevMomentum is a native SwiftUI app. Phase 1 is a local-first dashboard with a s
 
 **macOS 15 minimum.** The installed SDK is macOS 26.5 and the Mac is on macOS 26.2. SwiftData, Charts, MenuBarExtra, and `SMAppService` exist on earlier systems, but SwiftData’s first release on macOS 14 had enough migration and context bugs that macOS 15 is the oldest version worth supporting for a daily driver. The project does not use macOS 26-only APIs, so a later public release is not locked to this OS.
 
-**Swift package plus a signed app bundle.** XcodeGen is not installed. A hand-maintained Xcode project would be a second source of truth for every new file. `Package.swift` builds the library, the app, and the tests. `Scripts/run.sh` wraps the release binary in `DevMomentum.app`, writes the bundle identifier, and ad-hoc signs it. The bundle is what makes the Keychain, notifications, and login item addressable.
+**Swift package plus a signed app bundle.** XcodeGen is not installed. A hand-maintained Xcode project would be a second source of truth for every new file. `Package.swift` builds the library, the app, and the tests. `scripts/run.sh` wraps the release binary in `DevMomentum.app`, writes the bundle identifier, and ad-hoc signs it. The bundle is what makes the Keychain, notifications, and login item addressable.
 
 **Swift Testing.** The toolchain is Swift 6.3, which includes the Testing library. The checks are values in and values out, which fits `@Test` better than a UI test host. No test needs a GitHub token.
 

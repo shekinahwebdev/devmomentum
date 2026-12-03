@@ -17,8 +17,8 @@ Run `swift test` from the repository root. The suite does not read the Keychain 
 - A cached “today” from yesterday, which stays unavailable
 - Reminder eligibility: fresh zero, stale sync, duplicate send, contributions without commits, quiet hours, and a time before the reminder
 - Sync backoff and rate-limit reset
-- December 2026 template targets, the inactive flag, and a changed target changing the fraction
-- The 2027 template staying inactive
+- Legacy personal challenge fixtures (`LegacyChallengeFixtures`) for activation math and migration helpers
+- `ChallengeProductTests`: template catalog, lifecycle grouping, no legacy names in public templates
 - Study session elapsed time after a JSON round trip, which is the same data the app stores across a restart
 - Menu bar text that uses an en dash when today’s count is not verified
 - Date keys that do not move a GitHub day across a timezone, and an instant that does fall on different local days
@@ -34,7 +34,7 @@ These hit macOS and are run against `build/DevMomentum.app`:
 
 30 November 2026, from this repository.
 
-`swift test` reported Swift Testing library 1902, 41 tests in 9 suites, all passed. The XCTest runner printed “Executed 0 tests” because this target uses Swift Testing.
+`swift test` reported 70 tests in 11 suites, all passed (Swift Testing). The XCTest runner printed “Executed 0 tests” because this target uses Swift Testing.
 
 The 0.3.0 tests add device-code parsing, pending, slow-down, expiry, denial, and approval, the public-versus-private scope choice, separate 401, permission, and organization failures, the December suggestion migration, local git output, history filtering, and a learning topic saved before subtopics existed.
 
