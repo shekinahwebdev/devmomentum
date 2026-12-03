@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-03 — Productization release
+
 ### Checklist management and scoring (pre-freeze)
 
 - Challenge create/edit sheets include checklist editor: add, rename, reorder, daily/weekly cadence, archive/restore.

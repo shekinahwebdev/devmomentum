@@ -39,7 +39,7 @@ Engineering work is scattered across GitHub, local repositories, study notes, an
 - Optional **GitHub read-only sync** for contribution totals, heatmaps, and recent activity samples.
 - **No backend**, **no subscription**, and **no language-model APIs**. Your data stays on the Mac.
 
-**Current release in this repository:** version **0.3.0** (see `scripts/run.sh` / `Info.plist`).
+**Current release in this repository:** version **0.4.0** (see `scripts/run.sh` / `Info.plist`).
 
 ---
 
@@ -51,7 +51,7 @@ Contribution totals, daily momentum, goals, quick focus actions, and GitHub conn
 
 <img src="docs/screenshots/overview.png" alt="DevMomentum Overview" width="720">
 
-### Implemented capabilities (0.3.0)
+### Implemented capabilities (0.4.0)
 
 | Area | What you can do |
 |------|-----------------|
