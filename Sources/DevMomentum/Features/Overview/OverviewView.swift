@@ -196,14 +196,14 @@ struct OverviewView: View {
                     .font(.caption)
                     .foregroundStyle(colors.muted)
             } else {
-                Text("December Engineering Focus")
+                Text("Focus challenge")
                     .font(.title3.weight(.semibold))
-                Text("31 days of intentional growth.")
+                Text("No challenge is active right now.")
                     .foregroundStyle(colors.textSecondary)
-                Text("No challenge is active. Targets stay at the suggestion until you start one.")
+                Text("Create one when you are ready. Challenges never start on their own.")
                     .font(.caption)
                     .foregroundStyle(colors.muted)
-                Button("Review the challenge") { model.section = .challenge }
+                Button("Open Focus Challenge") { model.section = .challenge }
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.accentText)
             }

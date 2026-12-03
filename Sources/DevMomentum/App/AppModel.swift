@@ -208,7 +208,7 @@ final class AppModel {
         StartupTrace.mark("model-fields-ready")
         reload()
         StartupTrace.mark("initial-load")
-        ensureChallengeTemplates()
+        refreshChallengeStates()
         StartupTrace.mark("templates-ready")
     }
 
@@ -824,7 +824,7 @@ final class AppModel {
             tracks: tracks,
             sessions: sessions,
             goals: goalNotices(),
-            challenge: decemberReminderState(),
+            challenge: activeChallengeReminderState(),
             ledger: notices,
             weeklyReviewDue: weeklyReviewIsDue
         )
