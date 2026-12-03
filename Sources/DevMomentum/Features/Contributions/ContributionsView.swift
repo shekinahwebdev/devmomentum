@@ -178,47 +178,6 @@ struct ContributionsView: View {
     }
 }
 
-struct ChallengePreview: View {
-    @Environment(\.dmColors) private var colors
-    private let draft = ChallengeTemplates.december2026()
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(draft.name)
-                        .font(.largeTitle.weight(.semibold))
-                    PhasePill(text: "Not active")
-                }
-                DMBanner(tone: .warning, text: "This challenge is not tracking anything. Targets below are the suggested template, and progress stays at zero until you activate a challenge in a later phase. Your daily target on Overview is the goal that counts today.")
-                ForEach(draft.goals) { goal in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(goal.name)
-                                .font(.headline)
-                            Text("Suggested target")
-                                .font(.caption)
-                                .foregroundStyle(colors.textSecondary)
-                        }
-                        Spacer()
-                        Text("\(format(goal.target)) \(goal.unit)")
-                            .monospacedDigit()
-                    }
-                    .padding(.vertical, 4)
-                }
-                Text("2027 — The Year of Intentional Engineering is an optional template. It will not turn on by itself.")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.textSecondary)
-            }
-            .padding(24)
-        }
-        .background(colors.background)
-    }
-
-    private func format(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(value)
-    }
-}
 
 struct PlannedFeatureView: View {
     @Environment(\.dmColors) private var colors

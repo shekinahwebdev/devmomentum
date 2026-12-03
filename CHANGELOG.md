@@ -1,6 +1,33 @@
 # Changelog
 
-## Unreleased — Visual redesign
+## Unreleased
+
+### Checklist management and scoring (pre-freeze)
+
+- Challenge create/edit sheets include checklist editor: add, rename, reorder, daily/weekly cadence, archive/restore.
+- Focus challenge hours count only sessions started with a planned focus duration.
+- [docs/CHALLENGE_SCORING.md](docs/CHALLENGE_SCORING.md) documents metrics and limitations.
+
+### Focus Challenge — Phase 2 (productization)
+- Full challenge record statuses: draft, upcoming, active, completed, ended, and archived.
+- Archive, restore, duplicate, mark completed, and permanent delete (challenge-only) actions.
+- Generalized goal kinds with stable identifiers, track filters, and legacy December/2027 scoring preserved.
+- Configurable daily checklist items with historical `itemCompletions` keys.
+- Challenge analytics summary on the detail view; expanded public template library.
+- Motivation, success criteria, and validation on create/edit sheets.
+
+### Focus Challenge — Phase 3 (audit notes)
+- Confirmed learning templates and challenge templates remain opt-in (no auto-seed on launch).
+- Privacy scan found no embedded live tokens; legacy fixture names remain test-only.
+
+### Focus Challenge (public-ready)
+
+- Removed automatic seeding of personal December 2026 and 2027 challenges on first launch.
+- Added optional challenge templates (30-day, 100 days, monthly, open source, deep work, annual, custom) that never auto-create plans.
+- Rebuilt Focus Challenge UI: empty state, create flow, template browser, and dynamic active/upcoming/ended lists.
+- Overview and reminders use generic challenge names; existing stored challenges and progress are preserved.
+
+### Visual redesign
 
 - Overview, Contributions, Projects, Learning, Goals, Focus Challenge, Analytics, Activity History, Settings, onboarding, and the menu bar use the same dark-first visual system, with a light appearance.
 - Project and learning tracks open into their own workspaces. The study timer opens in a focus sheet and still uses the existing session record.

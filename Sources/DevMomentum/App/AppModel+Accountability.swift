@@ -4,18 +4,22 @@ import UserNotifications
 import DevMomentumCore
 
 extension AppModel {
-    func ensureChallengeTemplates() {
-        var next = challenges
-        if !next.contains(where: { $0.draft.name == ChallengeTemplates.december2026().name }) {
-            next.append(ChallengePlan.december2026())
-        }
-        if !next.contains(where: { $0.draft.name == ChallengeTemplates.year2027().name }) {
-            next.append(ChallengePlan.year2027())
-        }
-        let migrated = next.map { ChallengeMigration.updatingUnstartedDecember(ChallengeActivation.refreshed($0, today: localToday)) }
-        guard migrated != challenges else { return }
-        challenges = migrated
+    /// Refreshes active flags from dates. Does not create default challenges.
+    func refreshChallengeStates() {
+        let refreshed = challenges.map { ChallengeActivation.refreshed($0, today: localToday) }
+        guard refreshed != challenges else { return }
+        challenges = refreshed
         try? store?.save(challenges: challenges)
+    }
+
+    func addChallenge(_ plan: ChallengePlan) {
+        challenges.append(plan)
+        saveChallenges()
+    }
+
+    func createChallenge(from draft: ChallengeDraft) {
+        let plan = ChallengePlan.make(from: draft)
+        addChallenge(plan)
     }
 
     func saveProjects() {
@@ -196,6 +200,48 @@ extension AppModel {
         saveChallenges()
     }
 
+    func archiveChallenge(_ id: UUID) {
+        guard let index = challenges.firstIndex(where: { $0.id == id }) else { return }
+        challenges[index].archived = true
+        challenges[index].draft.isActive = false
+        saveChallenges()
+    }
+
+    func restoreChallenge(_ id: UUID) {
+        guard let index = challenges.firstIndex(where: { $0.id == id }) else { return }
+        challenges[index].archived = false
+        challenges[index] = ChallengeActivation.refreshed(challenges[index], today: localToday)
+        saveChallenges()
+    }
+
+    func markChallengeCompleted(_ id: UUID) {
+        guard let index = challenges.firstIndex(where: { $0.id == id }) else { return }
+        challenges[index].userCompletedAt = localToday
+        challenges[index].draft.isActive = false
+        saveChallenges()
+    }
+
+    func duplicateChallenge(_ id: UUID) {
+        guard let plan = challenges.first(where: { $0.id == id }) else { return }
+        var copy = plan
+        copy.id = UUID()
+        copy.approved = false
+        copy.archived = false
+        copy.userCompletedAt = nil
+        copy.checks = []
+        copy.draft.isActive = false
+        copy.draft.name = plan.draft.name + " (copy)"
+        addChallenge(copy)
+    }
+
+    /// Removes only the challenge record. Sessions, GitHub activity, focus work, and projects are untouched.
+    func permanentlyDeleteChallenge(_ id: UUID) {
+        challenges.removeAll { $0.id == id }
+        challengeWindows.removeAll { $0.challengeID == id }
+        try? store?.save(challenges: challenges)
+        try? store?.save(challengeWindows: challengeWindows)
+    }
+
     func loadYear(_ year: Int) {
         guard tokenConnected else { return }
         Task { await fetchYear(year) }
@@ -232,9 +278,18 @@ extension AppModel {
         }
     }
 
-    func decemberReminderState() -> ChallengeReminderState? {
-        guard let plan = challenges.first(where: { $0.draft.activation == .armBeforeStart }) else { return nil }
-        let running = ChallengeActivation.running(plan, today: localToday)
+    /// At most one running challenge supplies checklist reminders per evaluation.
+    func activeChallengeReminderState() -> ChallengeReminderState? {
+        let candidates = challenges.filter { plan in
+            guard !plan.archived else { return false }
+            guard plan.userCompletedAt == nil else { return false }
+            guard plan.reminderEnabled else { return false }
+            guard ChallengeActivation.running(plan, today: localToday) else { return false }
+            guard localToday >= plan.draft.starts, localToday <= plan.draft.ends else { return false }
+            return true
+        }
+        .sorted { $0.draft.starts < $1.draft.starts }
+        guard let plan = candidates.first else { return nil }
         let check = plan.checks.first { $0.date == localToday }
         let open = check?.didEngineering != true && check?.isRest != true
         let rest = check?.isRest == true || isRestToday
@@ -242,7 +297,7 @@ extension AppModel {
             id: plan.id,
             name: plan.draft.name,
             reminderEnabled: plan.reminderEnabled,
-            isRunning: running,
+            isRunning: true,
             checklistOpen: open,
             isRestDay: rest
         )

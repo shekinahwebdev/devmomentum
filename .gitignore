@@ -3,6 +3,7 @@
 .swiftpm/
 DerivedData/
 build/
+backups/
 *.xcuserstate
 xcuserdata/
 *.moved-aside
@@ -16,3 +17,7 @@ xcuserdata/
 *.sqlite-shm
 *.sqlite-wal
 *.log
+*.pem
+*.p12
+credentials*
+**/DevMomentum.store*
